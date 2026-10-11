@@ -7,29 +7,40 @@
 %% so one runaway message is written twice or three times.  Splitting them
 %% would need per-handler level filters; the wrap limit is what keeps that
 %% from mattering.
+%%
+%% The wrap limit bounds the files; formatter depth bounds a single report
+%% inside them.  A crash report whose mailbox held a queued
+%% request_blob_wants — ~56k ids on a busy store — printed one hash per
+%% wrapped line: 56k lines, ~5 MB, per peer disconnect, and a couple of
+%% flapping peers rewrote the log faster than it rotated.  depth 64 turns
+%% the same report into a screenful with list tails collapsed; ordinary
+%% messages print as before.
 [{kernel,
   [{logger,
     [{handler, default, logger_std_h,
       #{level => error,
+        formatter => {logger_formatter, #{depth => 64}},
         config => #{type => {file, "log/error.log"},
                     max_no_bytes => 52428800,
                     max_no_files => 5,
                     compress_on_rotate => true}}},
      {handler, term, logger_std_h,
-      #{formatter => {logger_formatter, #{single_line => true}}}},
+      #{formatter => {logger_formatter, #{single_line => true, depth => 64}}}},
      {handler, info, logger_std_h,
       #{level => info,
+        formatter => {logger_formatter, #{depth => 64}},
         config => #{type => {file, "log/info.log"},
                     max_no_bytes => 52428800,
                     max_no_files => 5,
                     compress_on_rotate => true}}},
      {handler, debug, logger_std_h,
       #{level => debug,
+        formatter => {logger_formatter, #{depth => 64}},
         config => #{type => {file, "log/debug.log"},
                     max_no_bytes => 52428800,
                     max_no_files => 5,
                     compress_on_rotate => true}}}
-    ]}]},
+     ]}]},
  {ssb, [{ssb_log_level, ${SSB_LOG_LEVEL:-error}},
         {ssb_home, "${SSB_HOME:-.}"},
         %% The SSB listen port.  Overridable so that two nodes can run on
